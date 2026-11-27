@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(() => {
   return {
     base: './',
-    plugins: [react(), tailwindcss()],'
+    plugins: [react(), tailwindcss()],
 
      test: {
   environment: 'node',
