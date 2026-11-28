@@ -1,114 +1,151 @@
-# Meridian Financial ITSM & Knowledge Base
-
-This application uses entirely fictional data for educational and portfolio demonstration purposes. It does not represent an actual financial institution or contain real customer information.
-
-An interactive ITIL v4 financial institution incident management workspace, 7-tab relational dataset explorer (236 total records), live elapsed-calendar-time (`24x7`) SLA tracker, and multi-tab CSV/ZIP exporter.
-
-## Dataset Structure
-
-| Tab | Records | Description |
-| :--- | :---: | :--- |
-| **Incidents** | 30 | Financial institution incidents (`FIN-INC-2001`–`FIN-INC-2030`) across active, escalated, resolved, and breached states |
-| **Users** | 30 | Analysts, L1–L3 engineers, DBAs, and incident commanders (`USR-101`–`USR-130`) |
-| **AssignmentGroups** | 30 | Financial support squads, routing rules, and escalation channels (`GRP-201`–`GRP-230`) |
-| **Services** | 30 | Business and technical banking services (`SVC-301`–`SVC-330`) with regulatory scope and RTO/RPO |
-| **SLA_Definitions** | 30 | Response and resolution targets (`SLA-401`–`SLA-430`) using **Elapsed Calendar Time (`24x7`)** |
-| **IncidentActivity** | 30 | Chronological audit trail of state changes, escalations, and SLA breaches (`ACT-501`–`ACT-530`) |
-| **KnowledgeBase** | 56 | Preserved historical operational triage playbooks and postmortems (`INC-1001`–`INC-1056`) |
-
-## Key Features
-
-- **Elapsed Calendar Time SLA Engine (`24x7x365`)**: Calculates response and resolution compliance continuously without business-hour pauses, classifying incidents as `Within Target`, `At Risk`, `Breached`, or `Met`.
-- **Relational Cross-Tab Inspector**: Click any table row or foreign-key ID (`Service ID`, `Group ID`, `User ID`, `SLA ID`, `KB Ref`, `Incident ID`) to traverse linked records in a slide-over detail drawer.
-- **Multi-Tab CSV & ZIP Export**: Download the active tab as an RFC 4180 `.csv` file or export all 7 tabs together in a single `.zip` archive (`Meridian_Financial_ITSM_7Tabs.zip`).
-
-## Data Architecture and Persistence
-
-### Data Storage
-
-Meridian Financial ITSM currently operates as a **client-side demonstration application** using predefined, fictional datasets stored in TypeScript source files.
-
-The application does not currently connect to a database, external data service, or persistent backend.
-
-### Dataset Management
-
-The application loads seven predefined datasets from the `src/data/` directory:
-
-| Dataset | Source File | Records |
-|---|---|---:|
-| Incidents and Activity | `incidentsAndActivity.ts` | 60 |
-| Users and Assignment Groups | `usersAndGroups.ts` | 60 |
-| Services | `services.ts` | 30 |
-| SLA Definitions | `slaDefinitions.ts` | 30 |
-| Knowledge Base | `knowledgeBase.ts` | 56 |
-| **Total** | | **236** |
-
-*Note: The source files combine certain datasets, but the application presents them as seven separate tabs.*
-
-### Application Behavior
-
-The current implementation supports:
-
-- Viewing and exploring predefined incident records.
-- Searching, filtering, and sorting dataset records.
-- Navigating relationships between incidents, services, users, assignment groups, SLAs, and knowledge-base records.
-- Calculating incident SLA status using elapsed calendar time (24x7).
-- Exporting individual datasets to CSV.
-- Exporting all seven datasets into a ZIP archive.
-
-### Persistence Limitations
-
-The current version does not support:
-
-- Creating or permanently modifying incident records.
-- Saving user-generated records.
-- Persisting changes between application sessions.
-- Database transactions or server-side data processing.
-- User authentication or role-based access control.
-
-Changes to the application's temporary interface state are not stored in a centralized data repository.
-
-### Future Development
-
-Database integration and persistent incident management capabilities may be introduced in a future development phase.
-
-Potential enhancements include:
-
-- Centralized relational database storage.
-- Incident creation and modification.
-- Persistent assignment and workflow management.
-- User authentication and role-based access control.
-- Audit history and activity tracking.
-
-**Demonstration Disclaimer:** All records and scenarios are fictional and intended exclusively for educational, development, and portfolio demonstration purposes. This application is not connected to an actual financial institution and should not be used to manage production incidents or real customer information.
-
-## Local Development
-
+Meridian Financial ITSM
+A portfolio ITSM incident-management prototype built with React, TypeScript, and Vite. The application models incident operations for a fictional financial institution and demonstrates incident visibility, elapsed-calendar SLA tracking, operational knowledge, linked service records, and data export.
+> **Portfolio / demonstration project:** All records and scenarios are fictional. This prototype is intended for demonstration and learning—not production incident handling. It does not connect to a live financial institution or contain real customer, employee, or operational data.
+Live Demo
+Application: https://kbbarbour-star.github.io/Financial-Ops-Repository/
+Source code: https://github.com/kbbarbour-star/Financial-Ops-Repository
+Application Screenshots
+1. Incident Operations
+The incident list provides operational visibility into incident records, priorities, states, services, assignment groups, assignees, knowledge references, and elapsed-calendar SLA status. Search, filtering, summary metrics, and export options are available.
+![Incident Operations](screenshots/Incident.png)
+2. Incident Detail & SLA Monitoring
+The incident detail drawer displays incident context, overall SLA compliance, first-response and resolution performance, policy information, operational timestamps, resolution notes, and linked entities.
+![Incident Detail and SLA Monitoring](screenshots/Incident-Details.png)
+3. KnowledgeBase
+The knowledge repository contains fictional historical incident records, priority and domain information, incident descriptions, escalation procedures, and documented resolutions. Search and filters support record discovery.
+![KnowledgeBase](screenshots/KnowledgeBase.png)
+Features
+Incident visibility: Incident records with identifiers, priorities, states, summaries, service associations, assignment groups, assignees, and knowledge references.
+Operational summary metrics: Record counts and indicators for critical incidents, SLA breaches, and SLA risk.
+Search and filtering: Search records and filter by available priorities, states, and domains.
+Incident detail drawer: Expanded incident information without leaving the record list.
+Elapsed-calendar SLA engine: Prototype SLA calculations use a 24×7 elapsed-time model, including first-response and resolution targets, status indicators, and breach/at-risk display.
+Historical KnowledgeBase: Fictional incident postmortems and triage playbooks with escalation guidance and documented resolutions.
+Linked entities: Related service, assignment group, and user records can be viewed from incident details.
+CSV export: Export the current tab and export data across the seven application tabs.
+Automated tests: Vitest tests for SLA calculations and CSV export utilities.
+Technology Stack
+Area	Technology
+Front end	React
+Language	TypeScript
+Build / development	Vite
+Styling	Tailwind CSS
+Icons	Lucide React
+Testing	Vitest
+CI/CD	GitHub Actions
+Hosting	GitHub Pages
+Application Structure
+The prototype is organized into UI components, fictional datasets, shared types, and utility functions.
+```text
+src/
+├── components/
+│   ├── DataGrid
+│   ├── DetailDrawer
+│   ├── Sidebar
+│   └── SummaryStrip
+├── data/
+│   ├── incidentsAndActivity
+│   ├── knowledgeBase
+│   ├── relations
+│   ├── services
+│   ├── slaDefinitions
+│   └── usersAndGroups
+├── types/
+│   └── itsm.ts
+└── utils/
+    ├── exportCsv.ts
+    └── slaEngine.ts
+```
+High-level architecture
+```mermaid
+flowchart TD
+    A[React Application] --> B[UI Components]
+    A --> C[Fictional ITSM Data]
+    A --> D[Shared Types]
+    B --> E[Data Grid / Summary / Detail Drawer / Sidebar]
+    C --> F[Incidents & Activity]
+    C --> G[Services / Users / Groups]
+    C --> H[SLA Definitions & KnowledgeBase]
+    A --> I[Utility Logic]
+    I --> J[SLA Engine]
+    I --> K[CSV Export]
+```
+SLA Model
+The prototype uses an elapsed calendar-time (24×7) SLA model rather than a business-hours calendar.
+The incident detail view presents:
+Overall compliance status
+First-response target and elapsed time
+Resolution target and elapsed time
+Breached / at-risk / within-target indicators
+SLA policy context
+SLA results are calculated from the prototype's sample records and definitions. They are illustrative and should not be interpreted as contractual service measurements.
+Testing & Continuous Integration
+The repository includes automated tests for the existing SLA-engine and CSV-export utilities.
+Current local test suite:
+2 test files
+26 tests passing
+The GitHub Actions workflow validates a pushed change before publishing the static site. The pipeline runs:
+Checkout source
+Set up Node.js
+Install locked dependencies (`npm ci`)
+Run automated tests (`npm run test`)
+Run TypeScript validation (`npm run lint`)
+Build the production bundle (`npm run build`)
+Upload the build artifact
+Deploy to GitHub Pages
+```mermaid
+flowchart TD
+    A[Push to main] --> B[GitHub Actions]
+    B --> C[npm ci]
+    C --> D[Tests]
+    D --> E[TypeScript Validation]
+    E --> F[Production Build]
+    F --> G[Upload Pages Artifact]
+    G --> H[Deploy to GitHub Pages]
+```
+Deployment is gated by successful build-job validation. If tests, type-checking, or the build fail, the deploy job does not proceed.
+Run Locally
+Prerequisites
+Node.js 20 recommended
+npm
+Setup
 ```bash
-npm install
+git clone https://github.com/kbbarbour-star/Financial-Ops-Repository.git
+cd Financial-Ops-Repository
+npm ci
+```
+Start the development server
+```bash
 npm run dev
 ```
-
-Build the standalone static site into `dist/`:
-
+Open the local URL shown by Vite in your terminal.
+Run validation
 ```bash
+npm run test
+npm run lint
 npm run build
-npm run preview
 ```
-
-## Deploying to GitHub Pages
-
-This repository includes `.github/workflows/deploy.yml` and relative asset paths (`base: './'` in `vite.config.ts`).
-
-1. Push the project to a GitHub repository on the `main` branch:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: Meridian Financial ITSM workspace"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/<your-repo>.git
-   git push -u origin main
-   ```
-2. In your GitHub repository, open **Settings → Pages**.
-3. Under **Build and deployment → Source**, choose **GitHub Actions**.
-4. The workflow will build `dist/` and publish the live app to `https://<your-username>.github.io/<your-repo>/`.
+Project Scope & Limitations
+This is a front-end portfolio prototype. It currently demonstrates UI workflows and sample data, not a production ITSM platform.
+No persistent database or backend API
+No user authentication or role-based access control
+No real incident creation/update workflow persisted to a server
+No live integrations with monitoring, paging, ticketing, or financial systems
+No production AI, LLM, or Gemini integration
+Sample records and SLA behavior are fictional and designed for demonstration
+SLA logic is an illustrative elapsed-calendar-time implementation; it is not a contractual SLA engine
+These limitations are intentionally disclosed to distinguish the prototype's implemented functionality from future development ideas.
+Roadmap
+Potential future enhancements:
+Persistent storage and backend API
+Incident registration and lifecycle workflow with audit history
+Authentication, authorization, and role-based permissions
+Configurable SLA policies and pause conditions
+More comprehensive test coverage for incident workflow, assignment, priority, and data-integrity logic
+Monitoring/event integration and automated incident correlation
+AI-assisted knowledge retrieval and triage as a separately scoped feature
+Operational analytics and reporting
+Portfolio Context
+This project is part of a portfolio focused on IT Service Management, incident operations, operational visibility, and preventative IT operations. It explores how incident data, SLA indicators, operational knowledge, and linked service records can be presented in a unified interface.
+License
+Unless a license is added to this repository, reuse and redistribution are not explicitly granted. See the repository's licensing status before reusing project content or code.
