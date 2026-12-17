@@ -13,6 +13,7 @@ import { DataGrid, type SortConfig } from './components/DataGrid';
 import { DetailDrawer } from './components/DetailDrawer';
 import { Sidebar } from './components/Sidebar';
 import { SummaryStrip } from './components/SummaryStrip';
+import { ProblemManagement } from './components/ProblemManagement';
 import {
   INCIDENTS_RECORDS,
   INCIDENT_ACTIVITY_RECORDS,
@@ -40,6 +41,7 @@ const INITIAL_REF_MS = Date.parse(REFERENCE_CLOCK_ISO);
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('Incidents');
+  const [activeWorkspace, setActiveWorkspace] = useState<'Incident' | 'Problem'>('Incident');
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | PriorityLevel>('ALL');
   const [secondaryFilter, setSecondaryFilter] = useState<string>('ALL');
@@ -186,6 +188,8 @@ export default function App() {
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       <Sidebar
         activeTab={activeTab}
+		activeWorkspace={activeWorkspace}
+		onSelectWorkspace={setActiveWorkspace}
         onSelectTab={handleSelectTab}
         totalRecords={TOTAL_RECORDS}
         mobileOpen={mobileMenuOpen}
@@ -235,6 +239,10 @@ export default function App() {
         </header>
 
         <main className="flex-1 px-4 lg:px-6 py-5 space-y-4 max-w-[1600px] w-full mx-auto">
+		{activeWorkspace === 'Problem' ? (
+		<ProblemManagement />
+		) : (
+		<>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
             <div>
               <h1 className="font-display text-xl font-bold tracking-tight text-slate-900">
@@ -346,6 +354,8 @@ export default function App() {
             onResetFilters={handleResetFilters}
             referenceNowMs={referenceNowMs}
           />
+		    </>
+			)}
         </main>
       </div>
 
