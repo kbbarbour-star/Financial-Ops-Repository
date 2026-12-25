@@ -4,8 +4,11 @@ import {
     validateProblemTransition,
     PROBLEM_STATE_TRANSITIONS,
 } from '../utils/problemLifecycle';
-import type { ProblemState } from '../types/itsm';
-import type { ProblemActivityRecord } from '../types/itsm';
+import type {
+    ProblemState,
+    ProblemRecord,
+    ProblemActivityRecord,
+} from '../types/itsm';
 import { INCIDENTS_RECORDS, REFERENCE_CLOCK_ISO } from '../data/incidentsAndActivity';
 import { SERVICES_RECORDS } from '../data/services';
 import { PROBLEMS_RECORDS } from '../data/problems';
@@ -61,16 +64,29 @@ const VIEWS: Array<{
         },
     ];
 
-export function ProblemManagement() {
+    export function ProblemManagement() {
+        console.log('ProblemManagement component mounted');
     const [activeView, setActiveView] = useState<ProblemView>('Dashboard');
     const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
-    const [problems, setProblems] = useState(PROBLEMS_RECORDS);
+   const [problems, setProblems] = useState<ProblemRecord[]>(() => {
+        try {
+    const savedProblems = localStorage.getItem('meridian-problem-records');
+        return savedProblems ? JSON.parse(savedProblems) : PROBLEMS_RECORDS;
+    }   catch {
+        return PROBLEMS_RECORDS;
+    }
+});
     const [nextProblemState, setNextProblemState] = useState<ProblemState | ''>('');
     const [reopeningReason, setReopeningReason] = useState('');
     const [transitionError, setTransitionError] = useState<string[]>([]);
-    const [problemActivities, setProblemActivities] = useState<ProblemActivityRecord[]>(
-    PROBLEM_ACTIVITY_RECORDS,
-);
+    const [problemActivities, setProblemActivities] = useState<ProblemActivityRecord[]>(() => {
+    try {
+    const savedActivities = localStorage.getItem('meridian-problem-activities');
+        return savedActivities ? JSON.parse(savedActivities) : PROBLEM_ACTIVITY_RECORDS;
+    } catch {
+        return PROBLEM_ACTIVITY_RECORDS;
+    }
+});
     const [investigationNote, setInvestigationNote] = useState('');
     const [rootCauseDraft, setRootCauseDraft] = useState('');
     const problemCandidates = detectRecurringServiceIncidents(
@@ -216,8 +232,6 @@ const handleSaveRootCause = () => {
         ...currentActivities,
     ]);
 };
-
- 
    
     const selectedView = VIEWS.find((view) => view.id === activeView)!;
     const selectedProblem = problems.find(
@@ -226,6 +240,21 @@ const handleSaveRootCause = () => {
     useEffect(() => {
     setRootCauseDraft(selectedProblem?.rootCause ?? '');
 }, [selectedProblemId, selectedProblem?.rootCause]);
+useEffect(() => {
+    console.log('Problem records saving effect executed:', problems.length);
+
+    localStorage.setItem(
+        'meridian-problem-records',
+        JSON.stringify(problems),
+    );
+}, [problems]);
+
+useEffect(() => {
+    localStorage.setItem(
+        'meridian-problem-activities',
+        JSON.stringify(problemActivities),
+    );
+}, [problemActivities]);
     const getServiceName = (serviceId: string) =>
         SERVICES_RECORDS.find((service) => service.serviceId === serviceId)
             ?.serviceName ?? serviceId;
