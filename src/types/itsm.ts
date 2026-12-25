@@ -148,3 +148,84 @@ export type DrawerSelection =
   | { tab: 'SLA_Definitions'; id: string }
   | { tab: 'IncidentActivity'; id: string }
   | { tab: 'KnowledgeBase'; id: string };
+
+export type ProblemState =
+    | 'New'
+    | 'Under Review'
+    | 'Approved'
+    | 'Investigation'
+    | 'Root Cause Identified'
+    | 'Known Error'
+    | 'Fix in Progress'
+    | 'Pending Validation'
+    | 'Closed'
+    | 'Rejected';
+
+export type ProblemDetectionMethod =
+    | 'Incident Correlation'
+    | 'Manual Identification'
+    | 'Monitoring Analysis'
+    | 'Major Incident Review';
+
+export interface ProblemRecord {
+    problemId: string;
+    shortDescription: string;
+    description: string;
+    priority: PriorityLevel;
+    state: ProblemState;
+    detectionMethod: ProblemDetectionMethod;
+    serviceId: string;
+    assignmentGroupId: string;
+    assignedToUserId: string;
+    relatedIncidentIds: string[];
+    rootCause: string;
+    workaround: string;
+    permanentFix: string;
+    createdAt: string;
+    updatedAt: string;
+    createdByUserId: string;
+}
+
+export interface ProblemIncidentLink {
+    linkId: string;
+    problemId: string;
+    incidentId: string;
+    linkedAt: string;
+    linkedByUserId: string;
+}
+
+export interface ProblemActivityRecord {
+    activityId: string;
+    problemId: string;
+    timestamp: string;
+    actorUserId: string;
+    activityType:
+    | 'Created'
+    | 'Status Change'
+    | 'Assignment'
+    | 'Incident Linked'
+    | 'Incident Unlinked'
+    | 'Investigation Note'
+    | 'Root Cause Updated'
+    | 'Workaround Updated'
+    | 'Permanent Fix Updated'
+    | 'Approval'
+    | 'Rejection'
+    | 'Validation'
+    | 'Audit Note';
+    fieldChanged: string;
+    previousValue: string;
+    newValue: string;
+    notes: string;
+}
+
+export interface ProblemKnownErrorRecord {
+    knownErrorId: string;
+    problemId: string;
+    description: string;
+    workaround: string;
+    permanentFix: string;
+    status: 'Active' | 'Fix in Progress' | 'Resolved';
+    createdAt: string;
+    updatedAt: string;
+}
