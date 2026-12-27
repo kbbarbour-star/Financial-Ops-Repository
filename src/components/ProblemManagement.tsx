@@ -499,7 +499,221 @@ useEffect(() => {
                     </p>
                 </div>
 
-                {activeView === 'Incident Correlation' ? (
+               {activeView === 'Dashboard' ? (
+    <div className="mt-6 space-y-6">
+        {/* Operational KPI cards */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+                {
+                    label: 'Open Problems',
+                    value: problems.filter(
+                        (problem) =>
+                            problem.state !== 'Closed' &&
+                            problem.state !== 'Rejected',
+                    ).length,
+                    color: 'text-blue-700',
+                },
+                {
+                    label: 'Under Review',
+                    value: problems.filter(
+                        (problem) => problem.state === 'Under Review',
+                    ).length,
+                    color: 'text-amber-700',
+                },
+                {
+                    label: 'Active Known Errors',
+                    value: knownErrors.filter(
+                        (error) => error.status !== 'Resolved',
+                    ).length,
+                    color: 'text-purple-700',
+                },
+                {
+                    label: 'Validation Backlog',
+                    value: problems.filter(
+                        (problem) => problem.state === 'Pending Validation',
+                    ).length,
+                    color: 'text-emerald-700',
+                },
+            ].map((metric) => (
+                <div
+                    key={metric.label}
+                    className="rounded-lg border border-slate-200 bg-slate-50 p-4"
+                >
+                    <p className="text-sm font-medium text-slate-600">
+                        {metric.label}
+                    </p>
+                    <p className={`mt-2 text-3xl font-bold ${metric.color}`}>
+                        {metric.value}
+                    </p>
+                </div>
+            ))}
+        </div>
+
+        {/* Priority and lifecycle distribution */}
+        <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-900">
+                    Problems by Priority
+                </h3>
+
+                <div className="mt-4 space-y-3">
+                    {(['P1', 'P2', 'P3', 'P4'] as const).map((priority) => {
+                        const count = problems.filter(
+                            (problem) => problem.priority === priority,
+                        ).length;
+
+                        return (
+                            <div key={priority}>
+                                <div className="flex justify-between text-sm">
+                                    <span className="font-medium text-slate-700">
+                                        {priority}
+                                    </span>
+                                    <span className="text-slate-600">
+                                        {count}
+                                    </span>
+                                </div>
+                                <div className="mt-1 h-2 rounded-full bg-slate-100">
+                                    <div
+                                        className="h-2 rounded-full bg-blue-600"
+                                        style={{
+                                            width: `${
+                                                problems.length > 0
+                                                    ? (count / problems.length) * 100
+                                                    : 0
+                                            }%`,
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-900">
+                    Problems by Lifecycle State
+                </h3>
+
+                <div className="mt-4 space-y-2">
+                    {PROBLEM_STATE_TRANSITIONS &&
+                        Object.keys(PROBLEM_STATE_TRANSITIONS).map((state) => {
+                            const count = problems.filter(
+                                (problem) => problem.state === state,
+                            ).length;
+
+                            return (
+                                <div
+                                    key={state}
+                                    className="flex items-center justify-between border-b border-slate-100 py-2 text-sm"
+                                >
+                                    <span className="text-slate-700">
+                                        {state}
+                                    </span>
+                                    <span className="font-semibold text-slate-900">
+                                        {count}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                </div>
+            </div>
+        </div>
+
+        {/* Investigation aging and correlation */}
+        <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-900">
+                    Aging Investigations
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                    Investigations open for seven or more calendar days.
+                    This is an informational threshold, not an SLA.
+                </p>
+
+                <div className="mt-4 space-y-3">
+                    {problems.filter((problem) => {
+                        const ageInDays =
+                            (Date.now() - new Date(problem.createdAt).getTime()) /
+                            (1000 * 60 * 60 * 24);
+
+                        return (
+                            problem.state === 'Investigation' &&
+                            ageInDays >= 7
+                        );
+                    }).length === 0 ? (
+                        <p className="text-sm text-slate-500">
+                            No investigations currently meet this aging threshold.
+                        </p>
+                    ) : (
+                        problems
+                            .filter((problem) => {
+                                const ageInDays =
+                                    (Date.now() -
+                                        new Date(problem.createdAt).getTime()) /
+                                    (1000 * 60 * 60 * 24);
+
+                                return (
+                                    problem.state === 'Investigation' &&
+                                    ageInDays >= 7
+                                );
+                            })
+                            .map((problem) => (
+                                <div
+                                    key={problem.problemId}
+                                    className="rounded-md bg-slate-50 p-3"
+                                >
+                                    <div className="flex justify-between gap-2">
+                                        <span className="text-sm font-semibold text-slate-800">
+                                            {problem.problemId}
+                                        </span>
+                                        <span className="text-xs font-medium text-amber-700">
+                                            {Math.floor(
+                                                (Date.now() -
+                                                    new Date(problem.createdAt).getTime()) /
+                                                    (1000 * 60 * 60 * 24),
+                                            )} days
+                                        </span>
+                                    </div>
+                                    <p className="mt-1 text-sm text-slate-600">
+                                        {problem.shortDescription}
+                                    </p>
+                                </div>
+                            ))
+                    )}
+                </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-900">
+                    Incident Correlation
+                </h3>
+                <p className="mt-2 text-3xl font-bold text-blue-700">
+                    {problemCandidates.length}
+                </p>
+                <p className="mt-1 text-sm text-slate-600">
+                    Potential recurring incident patterns identified.
+                </p>
+                <p className="mt-3 text-xs text-slate-500">
+                    Correlation results are investigation candidates,
+                    not confirmed root causes.
+                </p>
+            </div>
+        </div>
+
+        {/* Reporting availability */}
+        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4">
+            <h3 className="font-semibold text-slate-800">
+                Post-Fix Trend Reporting
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+                Not yet available. The prototype does not currently capture
+                sufficient linked post-fix incident outcome data to calculate
+                recurrence reduction or fix effectiveness.
+            </p>
+        </div>
+    </div>
+) : activeView === 'Incident Correlation' ? (
                     <div className="mt-6 space-y-3">
                         {problemCandidates.length === 0 ? (
                             <p className="rounded-md border border-slate-200 p-4 text-sm text-slate-600">
