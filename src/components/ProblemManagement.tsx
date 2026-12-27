@@ -1,4 +1,7 @@
-import { PROBLEM_ACTIVITY_RECORDS } from '../data/problems';
+import {
+    PROBLEM_ACTIVITY_RECORDS,
+    PROBLEM_KNOWN_ERRORS,
+} from '../data/problems';
 import {
     canTransitionProblem,
     validateProblemTransition,
@@ -8,6 +11,7 @@ import type {
     ProblemState,
     ProblemRecord,
     ProblemActivityRecord,
+    ProblemKnownErrorRecord,
 } from '../types/itsm';
 import { INCIDENTS_RECORDS, REFERENCE_CLOCK_ISO } from '../data/incidentsAndActivity';
 import { SERVICES_RECORDS } from '../data/services';
@@ -65,7 +69,7 @@ const VIEWS: Array<{
     ];
 
     export function ProblemManagement() {
-        console.log('ProblemManagement component mounted');
+        
     const [activeView, setActiveView] = useState<ProblemView>('Dashboard');
     const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
    const [problems, setProblems] = useState<ProblemRecord[]>(() => {
@@ -87,8 +91,21 @@ const VIEWS: Array<{
         return PROBLEM_ACTIVITY_RECORDS;
     }
 });
+    const [knownErrors, setKnownErrors] = useState<ProblemKnownErrorRecord[]>(() => {
+    try {
+        const savedKnownErrors = localStorage.getItem('meridian-known-errors');
+        return savedKnownErrors ? JSON.parse(savedKnownErrors) : PROBLEM_KNOWN_ERRORS;
+    } catch {
+        return PROBLEM_KNOWN_ERRORS;
+    }
+});
+    const [selectedKnownErrorProblemId, setSelectedKnownErrorProblemId] = useState('');
+    const [knownErrorDescription, setKnownErrorDescription] = useState('');
+    const [knownErrorPermanentFix, setKnownErrorPermanentFix] = useState('');
+    const [knownErrorFormError, setKnownErrorFormError] = useState('');
     const [investigationNote, setInvestigationNote] = useState('');
     const [rootCauseDraft, setRootCauseDraft] = useState('');
+    const [workaroundDraft, setWorkaroundDraft] = useState('');
     const problemCandidates = detectRecurringServiceIncidents(
         INCIDENTS_RECORDS,
         {
@@ -189,7 +206,48 @@ const VIEWS: Array<{
 
     setInvestigationNote('');
 };
+const handleSaveWorkaround = () => {
+    if (!selectedProblem || !workaroundDraft.trim()) {
+        return;
+    }
 
+    const newWorkaround = workaroundDraft.trim();
+
+    if (newWorkaround === selectedProblem.workaround) {
+        return;
+    }
+
+    const timestamp = new Date().toISOString();
+
+    setProblems((currentProblems) =>
+        currentProblems.map((problem) =>
+            problem.problemId === selectedProblem.problemId
+                ? {
+                      ...problem,
+                      workaround: newWorkaround,
+                      updatedAt: timestamp,
+                  }
+                : problem,
+        ),
+    );
+
+    const activity: ProblemActivityRecord = {
+        activityId: `PA-${Date.now()}`,
+        problemId: selectedProblem.problemId,
+        timestamp,
+        actorUserId: 'USR-101',
+        activityType: 'Workaround Updated',
+        fieldChanged: 'workaround',
+        previousValue: selectedProblem.workaround,
+        newValue: newWorkaround,
+        notes: 'Workaround documentation updated.',
+    };
+
+    setProblemActivities((currentActivities) => [
+        activity,
+        ...currentActivities,
+    ]);
+};
 const handleSaveRootCause = () => {
     if (!selectedProblem || !rootCauseDraft.trim()) {
         return;
@@ -232,7 +290,131 @@ const handleSaveRootCause = () => {
         ...currentActivities,
     ]);
 };
-   
+   const handleCreateKnownError = () => {
+    const sourceProblem = problems.find(
+        (problem) => problem.problemId === selectedKnownErrorProblemId,
+    );
+
+    if (!sourceProblem) {
+        setKnownErrorFormError('Select a valid Problem record.');
+        return;
+    }
+
+    if (
+        sourceProblem.state !== 'Known Error' ||
+        !sourceProblem.rootCause?.trim() ||
+        !sourceProblem.workaround?.trim()
+    ) {
+        setKnownErrorFormError(
+            'The Problem must be in Known Error state with a documented root cause and workaround.',
+        );
+        return;
+    }
+
+    if (
+        knownErrors.some(
+            (knownError) => knownError.problemId === sourceProblem.problemId,
+        )
+    ) {
+        setKnownErrorFormError(
+            'A Known Error record already exists for this Problem.',
+        );
+        return;
+    }
+
+    if (!knownErrorDescription.trim()) {
+        setKnownErrorFormError('Enter a Known Error description.');
+        return;
+    }
+
+    const timestamp = new Date().toISOString();
+    const knownErrorId = `KE-${Date.now()}`;
+
+    const newKnownError: ProblemKnownErrorRecord = {
+        knownErrorId,
+        problemId: sourceProblem.problemId,
+        description: knownErrorDescription.trim(),
+        workaround: sourceProblem.workaround,
+        permanentFix: knownErrorPermanentFix.trim(),
+        status: 'Active',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+    };
+
+    setKnownErrors((current) => [newKnownError, ...current]);
+
+    const activity: ProblemActivityRecord = {
+        activityId: `PA-${Date.now()}`,
+        problemId: sourceProblem.problemId,
+        timestamp,
+        actorUserId: 'USR-101',
+        activityType: 'Audit Note',
+        fieldChanged: 'knownError',
+        previousValue: '',
+        newValue: knownErrorId,
+        notes: `Known Error ${knownErrorId} created.`,
+    };
+
+    setProblemActivities((current) => [activity, ...current]);
+
+    setSelectedKnownErrorProblemId('');
+    setKnownErrorDescription('');
+    setKnownErrorPermanentFix('');
+    setKnownErrorFormError('');
+};
+const handleKnownErrorStatusChange = (
+    knownErrorId: string,
+    newStatus: ProblemKnownErrorRecord['status'],
+) => {
+    const knownError = knownErrors.find(
+        (record) => record.knownErrorId === knownErrorId,
+    );
+
+    if (!knownError || knownError.status === newStatus) {
+        return;
+    }
+
+    const allowedTransitions: Record<
+        ProblemKnownErrorRecord['status'],
+        ProblemKnownErrorRecord['status'][]
+    > = {
+        Active: ['Fix in Progress'],
+        'Fix in Progress': ['Resolved'],
+        Resolved: [],
+    };
+
+    if (!allowedTransitions[knownError.status].includes(newStatus)) {
+        return;
+    }
+
+    const timestamp = new Date().toISOString();
+
+    setKnownErrors((current) =>
+        current.map((record) =>
+            record.knownErrorId === knownErrorId
+                ? {
+                      ...record,
+                      status: newStatus,
+                      updatedAt: timestamp,
+                  }
+                : record,
+        ),
+    );
+
+    const activity: ProblemActivityRecord = {
+        activityId: `PA-${Date.now()}`,
+        problemId: knownError.problemId,
+        timestamp,
+        actorUserId: 'USR-101',
+        activityType: 'Audit Note',
+        fieldChanged: 'knownErrorStatus',
+        previousValue: knownError.status,
+        newValue: newStatus,
+        notes: `Known Error ${knownErrorId} status changed from ${knownError.status} to ${newStatus}.`,
+    };
+
+    setProblemActivities((current) => [activity, ...current]);
+};
     const selectedView = VIEWS.find((view) => view.id === activeView)!;
     const selectedProblem = problems.find(
     (problem) => problem.problemId === selectedProblemId,
@@ -241,14 +423,17 @@ const handleSaveRootCause = () => {
     setRootCauseDraft(selectedProblem?.rootCause ?? '');
 }, [selectedProblemId, selectedProblem?.rootCause]);
 useEffect(() => {
-    console.log('Problem records saving effect executed:', problems.length);
-
-    localStorage.setItem(
+        localStorage.setItem(
         'meridian-problem-records',
         JSON.stringify(problems),
     );
 }, [problems]);
-
+useEffect(() => {
+    localStorage.setItem(
+        'meridian-known-errors',
+        JSON.stringify(knownErrors),
+    );
+}, [knownErrors]);
 useEffect(() => {
     localStorage.setItem(
         'meridian-problem-activities',
@@ -656,11 +841,28 @@ useEffect(() => {
 </button>
 
                             <p className="mt-3 text-xs font-medium text-slate-500">
-                                Workaround
-                            </p>
-                            <p className="mt-1 text-sm text-slate-700">
-                                {selectedProblem.workaround || 'Not yet documented'}
-                            </p>
+    Workaround
+</p>
+
+<textarea
+    value={workaroundDraft}
+    onChange={(event) => setWorkaroundDraft(event.target.value)}
+    placeholder="Document the workaround..."
+    rows={4}
+    className="mt-2 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+/>
+
+<button
+    type="button"
+    onClick={handleSaveWorkaround}
+    disabled={
+        !workaroundDraft.trim() ||
+        workaroundDraft.trim() === selectedProblem.workaround
+    }
+    className="mt-3 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+>
+    Save Workaround
+</button>
 
                             <p className="mt-3 text-xs font-medium text-slate-500">
                                 Permanent Fix
@@ -772,8 +974,196 @@ useEffect(() => {
                     </div>
                 )}
                 </div>
+                                    ) : activeView === 'Known Errors' ? (
+                    <div className="mt-6 space-y-4">
+                        <div>
+                            <h3 className="text-lg font-semibold text-slate-900">
+                                Known Errors
+                            </h3>
+                            <p className="mt-1 text-sm text-slate-500">
+                                Documented root causes, workarounds, and permanent fixes.
+                            </p>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 bg-white p-4">
+                            <h4 className="font-semibold text-slate-900">
+                                Create Known Error
+                            </h4>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                                Select a Problem that has reached Known Error status and has documented root cause and workaround.
+                            </p>
+
+                            <div className="mt-4 space-y-3">
+                                <div>
+                                    <label className="mb-1 block text-sm font-medium text-slate-700">
+                                        Source Problem
+                                    </label>
+
+                                    <select
+                                        value={selectedKnownErrorProblemId}
+                                        onChange={(event) => {
+                                            setSelectedKnownErrorProblemId(event.target.value);
+                                            setKnownErrorFormError('');
+                                        }}
+                                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                                    >
+                                        <option value="">Select an eligible Problem</option>
+                                        {problems
+                                            .filter((problem) =>
+                                                problem.state === 'Known Error' &&
+                                                Boolean(problem.rootCause?.trim()) &&
+                                                Boolean(problem.workaround?.trim()) &&
+                                                !knownErrors.some(
+                                                    (knownError) =>
+                                                        knownError.problemId === problem.problemId,
+                                                ),
+                                            )
+                                            .map((problem) => (
+                                                <option
+                                                    key={problem.problemId}
+                                                    value={problem.problemId}
+                                                >
+                                                    {problem.problemId} — {problem.shortDescription}
+                                                </option>
+                                            ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="mb-1 block text-sm font-medium text-slate-700">
+                                        Known Error Description *
+                                    </label>
+
+                                    <textarea
+                                        value={knownErrorDescription}
+                                        onChange={(event) => setKnownErrorDescription(event.target.value)}
+                                        placeholder="Describe the known error and its impact..."
+                                        rows={3}
+                                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="mb-1 block text-sm font-medium text-slate-700">
+                                        Permanent Fix
+                                    </label>
+
+                                    <textarea
+                                        value={knownErrorPermanentFix}
+                                        onChange={(event) => setKnownErrorPermanentFix(event.target.value)}
+                                        placeholder="Document the permanent fix if known. This field is optional."
+                                        rows={3}
+                                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                                    />
+                                </div>
+
+                                {knownErrorFormError && (
+                                    <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                                        {knownErrorFormError}
+                                    </p>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={handleCreateKnownError}
+                                    disabled={!selectedKnownErrorProblemId || !knownErrorDescription.trim()}
+                                    className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    Create Known Error
+                                </button>
+                            </div>
+                        </div>
+                        {knownErrors.length === 0 ? (
+                            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+                                <Activity className="mx-auto h-8 w-8 text-slate-400" />
+                                <p className="mt-3 text-sm font-medium text-slate-700">
+                                    No Known Errors recorded
+                                </p>
+                                <p className="mt-1 text-xs text-slate-500">
+                                    Known Error records will appear here after they are created from investigated problems.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {knownErrors.map((knownError) => {
+                                    const linkedProblem = problems.find(
+                                        (problem) => problem.problemId === knownError.problemId
+                                    );
+
+                                    return (
+                                        <div
+                                            key={knownError.knownErrorId}
+                                            className="rounded-lg border border-slate-200 bg-white p-4"
+                                        >
+                                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                                <div>
+                                                    <h4 className="font-semibold text-slate-900">
+                                                        {knownError.knownErrorId}
+                                                    </h4>
+                                                    <p className="mt-1 text-sm text-slate-700">
+                                                        {knownError.description}
+                                                    </p>
+                                                </div>
+                                                                                                <select
+                                                    value={knownError.status}
+                                                    onChange={(event) =>
+                                                        handleKnownErrorStatusChange(
+                                                            knownError.knownErrorId,
+                                                            event.target.value as ProblemKnownErrorRecord['status'],
+                                                        )
+                                                    }
+                                                    disabled={knownError.status === 'Resolved'}
+                                                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
+                                                >
+                                                    <option value={knownError.status}>
+                                                        {knownError.status}
+                                                    </option>
+
+                                                    {knownError.status === 'Active' && (
+                                                        <option value="Fix in Progress">
+                                                            Fix in Progress
+                                                        </option>
+                                                    )}
+
+                                                    {knownError.status === 'Fix in Progress' && (
+                                                        <option value="Resolved">
+                                                            Resolved
+                                                        </option>
+                                                    )}
+                                                        </select>
+                                            </div>
+
+                                            <p className="mt-3 text-xs text-slate-500">
+                                                Related Problem: {linkedProblem?.problemId ?? knownError.problemId}
+                                                {linkedProblem ? ` — ${linkedProblem.shortDescription}` : ''}
+                                            </p>
+
+                                            <div className="mt-3 grid gap-3 md:grid-cols-2">
+                                                <div>
+                                                    <p className="text-xs font-semibold uppercase text-slate-500">
+                                                        Workaround
+                                                    </p>
+                                                    <p className="mt-1 text-sm text-slate-700">
+                                                        {knownError.workaround}
+                                                    </p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs font-semibold uppercase text-slate-500">
+                                                        Permanent Fix
+                                                    </p>
+                                                    <p className="mt-1 text-sm text-slate-700">
+                                                        {knownError.permanentFix || 'Not documented'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
                 ) : (
-                <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+                    <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
                         <Activity className="mx-auto h-8 w-8 text-slate-400" />
                         <p className="mt-3 text-sm font-medium text-slate-700">
                             Workspace under development
@@ -783,6 +1173,7 @@ useEffect(() => {
                         </p>
                     </div>
                 )}
+                
             </div>
         </section>
     );
